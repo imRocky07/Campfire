@@ -140,24 +140,29 @@ Parul Institute of Technology, Parul University
 
 ## License
 
+
 This project is developed for educational and academic purposes as a major project. Feel free to use it for learning and research.
+
+
+---
 
 ## Images
 
+**Anime Main Page:**
 <img width="1633" height="949" alt="Screenshot 2026-09-09 192314" src="https://github.com/user-attachments/assets/5832f2ef-f1c2-4ece-b402-23166326e73c" />
 
 
-
+**Gaming Main Page:**
 <img width="1612" height="951" alt="Screenshot 2026-09-09 192341" src="https://github.com/user-attachments/assets/98cff5c4-c469-4564-b59a-5589b2077cc4" />
 
-
+**Global chat:**
 <img width="1919" height="949" alt="Screenshot 2026-09-09 192847" src="https://github.com/user-attachments/assets/32a54264-58d0-4889-8aec-ed8c36e9fff0" />
 
-
+**Watchlist:**
 <img width="1572" height="951" alt="Screenshot 2026-09-09 192734" src="https://github.com/user-attachments/assets/daccd29a-f50c-40a6-ab48-1bcd41722c10" />
 
-
+**Anime sugestion:**
 <img width="1592" height="948" alt="Screenshot 2026-09-09 192421" src="https://github.com/user-attachments/assets/f5857c40-09ab-4e5d-9255-07a3a5817e13" />
 
-
+**Analytics and Dashboard:**
 <img width="1415" height="941" alt="Screenshot 2026-09-09 193051" src="https://github.com/user-attachments/assets/c910dd95-488a-4fab-a45e-44f59db265e3" />
