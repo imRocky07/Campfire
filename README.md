@@ -15,7 +15,11 @@ CAMPFIRE is a full-stack community platform that combines **anime discovery, gam
 * 💬 **Threaded Community Discussion Boards**
 * 🖼️ **Profile Customization** with avatar and image cropper
 * 📊 **Personal Analytics Dashboard**
-* 🔐 **JWT Authentication** with secure password hashing
+* 🔐 **JWT Authentication** with secure password hashing & Chrome autofill support
+* ✨ **Interactive Login Fireflies** — hover-reactive glowing particles on the login screen
+* 🔴 **Unread Notification Dots** on Profile Avatar and Help & Feedback until clicked
+* 🛡️ **Production Security & Privacy** — Helmet headers, auth rate limiting, strict CORS, and NoSQL injection sanitization
+* ⚡ **High-Concurrency Ready** — MongoDB connection pooling (500+ users), proxy-aware rate limiting, and `/api/health` endpoint
 * 📚 **FAQ & Help Support** module
 * ⚙️ **Admin Panel** for moderation and content management
 
@@ -29,6 +33,7 @@ CAMPFIRE is a full-stack community platform that combines **anime discovery, gam
 | Backend        | Node.js, Express.js             |
 | Database       | MongoDB + Mongoose              |
 | Authentication | JWT, bcrypt                     |
+| Security       | Helmet, Express Rate Limit      |
 | APIs           | RAWG API, Anime API (Jikan)     |
 
 ---
@@ -38,21 +43,18 @@ CAMPFIRE is a full-stack community platform that combines **anime discovery, gam
 ```text
 campfire-2.0/
 │
-├── client/
+├── public/
 │   ├── css/
 │   ├── js/
-│   ├── images/
 │   └── index.html
 │
 ├── server/
 │   ├── routes/
 │   ├── models/
-│   ├── controllers/
 │   ├── middleware/
-│   └── app.js
+│   ├── services/
+│   └── index.js
 │
-├── database/
-├── docs/
 ├── .env
 ├── package.json
 └── README.md
@@ -80,9 +82,11 @@ npm install
 Create a `.env` file:
 
 ```env
-PORT=5000
-MONGODB_URI=your_mongodb_connection
+PORT=3000
+MONGO_URI=your_mongodb_connection
 JWT_SECRET=your_secret_key
+JWT_EXPIRY=30d
+CLIENT_URL=http://localhost:3000
 RAWG_API_KEY=your_rawg_key
 ```
 
@@ -95,7 +99,7 @@ npm start
 Open your browser:
 
 ```text
-http://localhost:5000
+http://localhost:3000
 ```
 
 ---
