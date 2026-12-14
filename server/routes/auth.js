@@ -1,22 +1,35 @@
 const express = require('express')
 const jwt = require('jsonwebtoken')
+const rateLimit = require('express-rate-limit')
 const User = require('../models/User')
 const { requireLogin } = require('../middleware/auth')
 const { checkProfanity, sanitizeText } = require('../utils/moderation')
 
 const router = express.Router()
 
+const authLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 15,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { ok: false, msg: 'Too many authentication attempts. Please try again later.' }
+})
+
 function makeToken(userId) {
     return jwt.sign({ id: userId }, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRY })
 }
 
 // POST /api/auth/register
-router.post('/register', async (req, res) => {
+router.post('/register', authLimiter, async (req, res) => {
     try {
         const { username, email, password } = req.body
 
-        if (!username || !email || !password) {
+        if (typeof username !== 'string' || typeof email !== 'string' || typeof password !== 'string' || !username.trim() || !email.trim() || !password) {
             return res.status(400).json({ ok: false, msg: 'fill all fields' })
+        }
+
+        if (password.length < 6) {
+            return res.status(400).json({ ok: false, msg: 'password must be at least 6 characters' })
         }
 
         const cleanUsername = sanitizeText(username.trim())
@@ -48,35 +61,35 @@ router.post('/register', async (req, res) => {
 
     } catch(err) {
         console.log('register err:', err.message)
-        res.status(500).json({ ok: false, msg: err.message })
+        res.status(500).json({ ok: false, msg: 'registration failed' })
     }
 })
 
 // POST /api/auth/login
-router.post('/login', async (req, res) => {
+router.post('/login', authLimiter, async (req, res) => {
     try {
         const { credential, password } = req.body
 
-        if (!credential || !password) {
+        if (typeof credential !== 'string' || typeof password !== 'string' || !credential.trim() || !password) {
             return res.status(400).json({ ok: false, msg: 'enter credentials' })
         }
 
         // allow login with either email or username (case-insensitive)
-        const safeCred = credential.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        const safeCred = credential.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
         const user = await User.findOne({
             $or: [
-                { email: credential.toLowerCase() },
+                { email: credential.trim().toLowerCase() },
                 { username: new RegExp('^' + safeCred + '$', 'i') }
             ]
         }).select('+password')
 
-        if (!user) return res.status(401).json({ ok: false, msg: 'account not found' })
+        if (!user) return res.status(401).json({ ok: false, msg: 'invalid credentials' })
         if (user.banned || user.warningsCount >= 2) {
             return res.status(403).json({ ok: false, blocked: true, msg: 'Account blocked due to community guideline violations (profanity warnings).' })
         }
 
         const passOk = await user.checkPassword(password)
-        if (!passOk) return res.status(401).json({ ok: false, msg: 'wrong password' })
+        if (!passOk) return res.status(401).json({ ok: false, msg: 'invalid credentials' })
 
         // mark as online
         await User.findByIdAndUpdate(user._id, { status: 'online', lastSeen: new Date() })

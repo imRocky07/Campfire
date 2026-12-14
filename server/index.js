@@ -5,14 +5,57 @@ const cors = require('cors')
 const path = require('path')
 
 const compression = require('compression')
+const helmet = require('helmet')
 
 const app = express()
 
+// Trust reverse proxy so rate-limiting tracks real client IPs
+app.set('trust proxy', 1)
+
+// Security headers (CSP disabled to allow existing inline handlers & external media)
+app.use(helmet({
+    contentSecurityPolicy: false,
+    crossOriginEmbedderPolicy: false
+}))
+
 // High-performance network compression (Gzip / Brotli)
 app.use(compression())
-app.use(cors())
-app.use(express.json({ limit: '10mb' }))
-app.use(express.urlencoded({ extended: true, limit: '10mb' }))
+
+const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:3000,http://127.0.0.1:3000')
+    .split(',')
+    .map(o => o.trim())
+    .filter(Boolean)
+
+app.use(cors({
+    origin: (origin, cb) => {
+        if (!origin || allowedOrigins.includes(origin)) return cb(null, true)
+        return cb(new Error('Not allowed by CORS'))
+    },
+    credentials: true
+}))
+app.use(express.json({ limit: '2mb' }))
+app.use(express.urlencoded({ extended: true, limit: '2mb' }))
+
+// Strip MongoDB operator keys ($ / .) from incoming payloads to prevent NoSQL injection
+function sanitizeObject(obj) {
+    if (!obj || typeof obj !== 'object') return obj
+    if (Array.isArray(obj)) return obj.map(sanitizeObject)
+    for (const key of Object.keys(obj)) {
+        if (key.startsWith('$') || key.includes('.')) {
+            delete obj[key]
+        } else {
+            obj[key] = sanitizeObject(obj[key])
+        }
+    }
+    return obj
+}
+
+app.use((req, res, next) => {
+    if (req.body) sanitizeObject(req.body)
+    if (req.query) sanitizeObject(req.query)
+    if (req.params) sanitizeObject(req.params)
+    next()
+})
 
 // Serve frontend with no-cache headers to ensure immediate updates across all browsers
 app.use(express.static(path.join(__dirname, '../public'), {
@@ -24,6 +67,11 @@ app.use(express.static(path.join(__dirname, '../public'), {
         res.setHeader('Expires', '0')
     }
 }))
+
+// health check endpoint
+app.get('/api/health', (req, res) => {
+    res.json({ ok: true, status: 'healthy', dbState: mongoose.connection.readyState })
+})
 
 // api routes
 app.use('/api/auth',        require('./routes/auth'))
@@ -52,7 +100,12 @@ const { startDailyTrendingCron } = require('./services/trendingSync')
 
 const PORT = process.env.PORT || 3000
 
-mongoose.connect(process.env.MONGO_URI)
+mongoose.connect(process.env.MONGO_URI, {
+    maxPoolSize: 50,
+    minPoolSize: 5,
+    serverSelectionTimeoutMS: 5000,
+    socketTimeoutMS: 45000
+})
     .then(() => {
         console.log('mongodb connected')
         startRankingScheduler()
@@ -65,3 +118,7 @@ mongoose.connect(process.env.MONGO_URI)
         console.error('db connection failed:', err.message)
         process.exit(1)
     })
+
+process.on('unhandledRejection', (err) => {
+    console.error('Unhandled Rejection:', err.message)
+})

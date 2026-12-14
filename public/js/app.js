@@ -334,7 +334,12 @@ function goPage(name) {
     if (name === 'watchlist') renderWatchlistPage()
     if (name === 'community') loadCommunity()
     if (name === 'friends')   loadFriends()
-    if (name === 'help')      loadMyHelpChat()
+    if (name === 'help') {
+        loadMyHelpChat()
+        const helpDot = document.getElementById('help-dot')
+        if (helpDot) helpDot.style.display = 'none'
+        localStorage.setItem('cf_seen_help_dot', '1')
+    }
 
     window.scrollTo(0, 0)
     closeMobMenu()
@@ -347,7 +352,21 @@ function goBack() {
 // Navbar helpers
 function toggleDD() {
     document.getElementById('nav-dd').classList.toggle('open')
+    const avtDot = document.getElementById('nav-avt-dot')
+    if (avtDot) avtDot.style.display = 'none'
+    localStorage.setItem('cf_seen_profile_dot', '1')
 }
+
+document.addEventListener('DOMContentLoaded', () => {
+    if (localStorage.getItem('cf_seen_profile_dot') === '1') {
+        const avtDot = document.getElementById('nav-avt-dot')
+        if (avtDot) avtDot.style.display = 'none'
+    }
+    if (localStorage.getItem('cf_seen_help_dot') === '1') {
+        const helpDot = document.getElementById('help-dot')
+        if (helpDot) helpDot.style.display = 'none'
+    }
+})
 
 function toggleHubMenu(event) {
     if (event) event.stopPropagation()
@@ -3823,5 +3842,104 @@ function timeAgo(dateStr) {
     if (diff < 86400000)  return `${Math.floor(diff / 3600000)}h ago`
     return `${Math.floor(diff / 86400000)}d ago`
 }
+
+// ── INTERACTIVE LOGIN FIREFLIES ──
+(function initLoginFireflies() {
+    const canvas = document.getElementById('fireflies-canvas')
+    const loginPg = document.getElementById('login-pg')
+    if (!canvas || !loginPg) return
+
+    const ctx = canvas.getContext('2d')
+    let w = 0, h = 0
+    let mouseX = -9999, mouseY = -9999
+
+    function resize() {
+        w = canvas.width = window.innerWidth
+        h = canvas.height = window.innerHeight
+    }
+    resize()
+    window.addEventListener('resize', resize)
+
+    // Bias vertical placement toward the lower half (less on top, more on bottom)
+    const count = 75
+    const fireflies = Array.from({ length: count }, (_, i) => {
+        const hx = Math.random() * w
+        const hy = (0.35 + Math.pow(Math.random(), 0.65) * 0.62) * h
+        // Mix of small, medium, and big fireflies
+        const tier = i % 5
+        const r = tier === 0
+            ? 3.8 + Math.random() * 1.8   // big ones
+            : tier <= 2
+                ? 2.0 + Math.random() * 1.2 // medium ones
+                : 0.9 + Math.random() * 0.9 // small ones
+        return {
+            homeX: hx,
+            homeY: hy,
+            x: hx,
+            y: hy,
+            vx: 0,
+            vy: 0,
+            r,
+            alpha: 0.3 + Math.random() * 0.65,
+            phase: Math.random() * Math.PI * 2,
+            driftPhase: Math.random() * Math.PI * 2
+        }
+    })
+
+    loginPg.addEventListener('mousemove', (e) => {
+        mouseX = e.clientX
+        mouseY = e.clientY
+    })
+    loginPg.addEventListener('mouseleave', () => {
+        mouseX = -9999
+        mouseY = -9999
+    })
+
+    function tick() {
+        if (!loginPg.classList.contains('hidden')) {
+            ctx.clearRect(0, 0, w, h)
+            for (const f of fireflies) {
+                f.phase += 0.03
+                f.driftPhase += 0.015
+
+                // Gentle idle drift around home position
+                const targetX = f.homeX + Math.sin(f.driftPhase) * 14
+                const targetY = f.homeY + Math.cos(f.driftPhase * 0.8) * 10
+
+                // Repel away from mouse hover
+                const dx = f.x - mouseX
+                const dy = f.y - mouseY
+                const dist = Math.hypot(dx, dy) || 1
+                const repelRadius = 150
+                if (dist < repelRadius) {
+                    const force = (1 - dist / repelRadius) * 2.4
+                    f.vx += (dx / dist) * force
+                    f.vy += (dy / dist) * force
+                }
+
+                // Spring back toward home position
+                f.vx += (targetX - f.x) * 0.025
+                f.vy += (targetY - f.y) * 0.025
+
+                // Damping for smooth motion
+                f.vx *= 0.88
+                f.vy *= 0.88
+
+                f.x += f.vx
+                f.y += f.vy
+
+                const glow = f.alpha * (0.55 + 0.45 * Math.sin(f.phase))
+                ctx.beginPath()
+                ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2)
+                ctx.fillStyle = `rgba(255, 175, 70, ${glow})`
+                ctx.shadowColor = 'rgba(249, 115, 22, 0.9)'
+                ctx.shadowBlur = 12
+                ctx.fill()
+            }
+        }
+        requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+})()
 
 window.swipeTinderCard = swipeAnime
