@@ -1,9 +1,0 @@
-node_modules
-.git
-.env
-*.pdf
-*.docx
-report/
-report_assets/
-extracted_old_report/
-sample report/
