@@ -21,10 +21,14 @@ app.use(helmet({
 // High-performance network compression (Gzip / Brotli)
 app.use(compression())
 
-const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:3000,http://127.0.0.1:3000')
+const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:3000,http://127.0.0.1:3000,https://campfire20.vercel.app')
     .split(',')
     .map(o => o.trim())
     .filter(Boolean)
+
+if (process.env.VERCEL_URL) {
+    allowedOrigins.push(`https://${process.env.VERCEL_URL}`)
+}
 
 app.use(cors({
     origin: (origin, cb) => {
@@ -100,25 +104,52 @@ const { startDailyTrendingCron } = require('./services/trendingSync')
 
 const PORT = process.env.PORT || 3000
 
-mongoose.connect(process.env.MONGO_URI, {
-    maxPoolSize: 50,
-    minPoolSize: 5,
-    serverSelectionTimeoutMS: 5000,
-    socketTimeoutMS: 45000
-})
-    .then(() => {
-        console.log('mongodb connected')
-        startRankingScheduler()
-        startDailyTrendingCron()
-        app.listen(PORT, () => {
-            console.log(`campfire running → http://localhost:${PORT}`)
+let dbConnectPromise = null
+function connectDB() {
+    if (mongoose.connection.readyState === 1) return Promise.resolve()
+    if (!dbConnectPromise) {
+        dbConnectPromise = mongoose.connect(process.env.MONGO_URI, {
+            maxPoolSize: 50,
+            minPoolSize: 5,
+            serverSelectionTimeoutMS: 5000,
+            socketTimeoutMS: 45000
+        }).catch(err => {
+            dbConnectPromise = null
+            throw err
         })
-    })
-    .catch(err => {
+    }
+    return dbConnectPromise
+}
+
+// Ensure MongoDB is connected before handling API requests in serverless environments
+app.use('/api', async (req, res, next) => {
+    try {
+        await connectDB()
+        next()
+    } catch (err) {
         console.error('db connection failed:', err.message)
-        process.exit(1)
-    })
+        res.status(500).json({ ok: false, msg: 'database connection failed' })
+    }
+})
+
+if (!process.env.VERCEL) {
+    connectDB()
+        .then(() => {
+            console.log('mongodb connected')
+            startRankingScheduler()
+            startDailyTrendingCron()
+            app.listen(PORT, () => {
+                console.log(`campfire running → http://localhost:${PORT}`)
+            })
+        })
+        .catch(err => {
+            console.error('db connection failed:', err.message)
+            process.exit(1)
+        })
+}
 
 process.on('unhandledRejection', (err) => {
     console.error('Unhandled Rejection:', err.message)
 })
+
+module.exports = app
