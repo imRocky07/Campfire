@@ -13,14 +13,15 @@
   "routes": [
     {
       "src": "/api/(.*)",
-      "dest": "server/index.js"
+      "dest": "/server/index.js"
     },
     {
-      "handle": "filesystem"
+      "src": "/(.+\\.[a-zA-Z0-9]+)$",
+      "dest": "/public/$1"
     },
     {
       "src": "/(.*)",
-      "dest": "public/index.html"
+      "dest": "/public/index.html"
     }
   ]
 }
