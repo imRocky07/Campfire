@@ -72,9 +72,47 @@ app.use(express.static(path.join(__dirname, '../public'), {
     }
 }))
 
+let dbConnectPromise = null
+async function connectDB() {
+    if (mongoose.connection.readyState === 1) return
+    if (mongoose.connection.readyState !== 2) {
+        dbConnectPromise = null
+    }
+    if (!process.env.MONGO_URI) {
+        throw new Error('MONGO_URI environment variable is not set')
+    }
+    if (!dbConnectPromise) {
+        dbConnectPromise = mongoose.connect(process.env.MONGO_URI, {
+            maxPoolSize: 10,
+            serverSelectionTimeoutMS: 5000,
+            socketTimeoutMS: 45000
+        }).catch(err => {
+            dbConnectPromise = null
+            throw err
+        })
+    }
+    return dbConnectPromise
+}
+
 // health check endpoint
-app.get('/api/health', (req, res) => {
-    res.json({ ok: true, status: 'healthy', dbState: mongoose.connection.readyState })
+app.get('/api/health', async (req, res) => {
+    try {
+        await connectDB()
+        res.json({ ok: true, status: 'healthy', dbState: mongoose.connection.readyState })
+    } catch (err) {
+        res.status(500).json({ ok: false, status: 'unhealthy', dbState: mongoose.connection.readyState, msg: err.message })
+    }
+})
+
+// Ensure MongoDB is connected before handling any API route
+app.use('/api', async (req, res, next) => {
+    try {
+        await connectDB()
+        next()
+    } catch (err) {
+        console.error('db connection failed:', err.message)
+        res.status(500).json({ ok: false, msg: 'database connection failed: ' + err.message })
+    }
 })
 
 // api routes
@@ -103,34 +141,6 @@ const { startRankingScheduler } = require('./services/rankingUpdater')
 const { startDailyTrendingCron } = require('./services/trendingSync')
 
 const PORT = process.env.PORT || 3000
-
-let dbConnectPromise = null
-function connectDB() {
-    if (mongoose.connection.readyState === 1) return Promise.resolve()
-    if (!dbConnectPromise) {
-        dbConnectPromise = mongoose.connect(process.env.MONGO_URI, {
-            maxPoolSize: 50,
-            minPoolSize: 5,
-            serverSelectionTimeoutMS: 5000,
-            socketTimeoutMS: 45000
-        }).catch(err => {
-            dbConnectPromise = null
-            throw err
-        })
-    }
-    return dbConnectPromise
-}
-
-// Ensure MongoDB is connected before handling API requests in serverless environments
-app.use('/api', async (req, res, next) => {
-    try {
-        await connectDB()
-        next()
-    } catch (err) {
-        console.error('db connection failed:', err.message)
-        res.status(500).json({ ok: false, msg: 'database connection failed' })
-    }
-})
 
 if (!process.env.VERCEL) {
     connectDB()
